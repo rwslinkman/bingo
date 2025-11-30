@@ -63,18 +63,23 @@ io.on("connection", (socket: Socket) => {
         room.players[socket.id] = { name: payload.playerName, isLeader: room.leader == socket.id };
         // Setup game state if not yet done
         if(room.gameType === "unknown") {
-            room.gameType = payload.gameType; // TODO: verify payload.gameType is actually GameType compatible str
-            if(room.gameType === "default") {
-                // Create 90 bingo balls for game type
-                for(let i = 1; i <= 90; i++) {
-                    const bingoBall: Submission = {
-                        id: uuidv6(),
-                        socketId: socket.id,
-                        content: `${i}`,
-                        submitter: "system",
-                        type: "bingoball"
+            if(!["default","cardpicker","unknown"].includes(payload.gameType)) {
+                // invalid
+                cb?.({ok: false, error: "invalid gameType"});
+            } else {
+                room.gameType = payload.gameType;
+                if (room.gameType === "default") {
+                    // Create 90 bingo balls for game type
+                    for (let i = 1; i <= 90; i++) {
+                        const bingoBall: Submission = {
+                            id: uuidv6(),
+                            socketId: socket.id,
+                            content: `${i}`,
+                            submitter: "system",
+                            type: "bingoball"
+                        }
+                        room.submissions.push(bingoBall)
                     }
-                    room.submissions.push(bingoBall)
                 }
             }
         }
