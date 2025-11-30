@@ -5,6 +5,7 @@ import PlayersList from "./components/PlayersList";
 import SubmissionsList from "./components/SubmissionsList";
 import Modal from "./components/Modal";
 import JoinGameScreen from "./components/JoinGameScreen";
+import BallTable from "./components/BallTable";
 
 let socket;
 if(window.location.hostname === "localhost") {
@@ -127,7 +128,7 @@ export default function App() {
                 isLeaderRef.current = socket.id === res.room.leader
                 setPlayers(res.room.players || []);
                 setSubmissions(res.room.balls || []);
-                setCompletedSubmissions(payload.revealedBalls || []);
+                setCompletedSubmissions(res.room.revealedBalls || []);
                 setState(res.room.state);
 
                 // Update browser URL
@@ -216,13 +217,20 @@ export default function App() {
                     </button>
                 </div>
 
-                <PlayersList
-                    players={players}
-                />
-                <SubmissionsList
-                    submissions={submissions}
-                    completed={completedSubmissions}
-                />
+                {gameType === "cardpicker" && (<>
+                    <PlayersList
+                        players={players}
+                    />
+                    <SubmissionsList
+                        submissions={submissions}
+                        completed={completedSubmissions}
+                    />
+                </>)}
+                { gameType === "default" && (
+                    <BallTable
+                        completed={completedSubmissions}
+                    />
+                )}
 
                 { state === "waiting" ?
                 (<section>
