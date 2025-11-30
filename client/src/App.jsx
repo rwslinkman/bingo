@@ -6,6 +6,7 @@ import SubmissionsList from "./components/SubmissionsList";
 import Modal from "./components/Modal";
 import JoinGameScreen from "./components/JoinGameScreen";
 import BallTable from "./components/BallTable";
+import { uniqueNamesGenerator, adjectives, colors, animals } from 'unique-names-generator';
 
 let socket;
 if(window.location.hostname === "localhost") {
@@ -19,12 +20,21 @@ function randomPlayerName() {
     return `Player${Math.floor(Math.random() * 900 + 100)}`
 }
 
+function generateRoomName() {
+    return uniqueNamesGenerator({
+        dictionaries: [adjectives, colors, animals],
+        separator: '-',
+        length: 3,
+        style: 'lowerCase'
+    });
+}
+
 export default function App() {
     const bingoRef = useRef(null);
     const MemoBingoMachine = React.memo(BingoMachine);
     // join / identity
     const [roomId, setRoomId] = useState("");
-    const [roomName, setRoomName] = useState("room-1");
+    const [roomName, setRoomName] = useState(generateRoomName);
     const [name, setName] = useState(() => randomPlayerName());
     const [joined, setJoined] = useState(false);
 
