@@ -3,12 +3,13 @@ export interface PlayerInfo {
     isLeader: boolean;
 }
 
+export type SubmissionType = "bingoball" | "text-card" | "unknown";
 export interface Submission {
     id: string;
     socketId: string;
     content: string;
     submitter: string;
-    type: "bingoball" | "jira-ticket" | "unknown";
+    type: SubmissionType
 }
 
 export interface BingoBall {
@@ -16,15 +17,17 @@ export interface BingoBall {
     submitter: string | null; // is null when system creates balls in default mode
 }
 
+export type GameType = "default" | "cardpicker" | "unknown";
+export type GameState = "waiting" | "running" | "finished" | "closed";
 export interface RoomState {
     id: string;
     roomName: string;
-    gameType: "default" | "cardpicker";
+    gameType: GameType;
     leader: string | null;
     players: Record<string, PlayerInfo>;
     submissions: Submission[];
     completed: Submission[];
-    state: "waiting" | "running" | "finished" | "closed";
+    state: GameState;
     currentAngle: number;
     totalRotations: number;
 }
@@ -32,14 +35,14 @@ export interface RoomState {
 export interface RoomStatus {
     id: string;
     roomName: string;
-    gameType: "default" | "cardpicker";
+    gameType: GameType;
     leader: string | null;
     players: PlayerInfo[];
     balls: BingoBall[];
     revealedBalls: BingoBall[];
     currentAngle: number;
     totalRotations: number;
-    state: "waiting" | "running" | "finished" | "closed";
+    state: GameState;
 }
 
 export interface SocketResponse {
@@ -53,6 +56,7 @@ export type SocketCallback = (response: SocketResponse) => void;
 export interface JoinRoomPayload {
     roomName: string;
     playerName: string;
+    gameType: GameType;
 }
 
 export interface SubmitItemPayload {

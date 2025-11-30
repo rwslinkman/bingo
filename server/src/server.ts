@@ -18,13 +18,13 @@ const io = new Server(server, {
 const ROTATIONS_NEEDED = 5;
 const rooms = new Map<string, RoomState>();
 
-function createRoom(name: string, leaderSocketId: string | null) {
+function createRoom(name: string) {
     let roomId = uuidv6()
     const room: RoomState = {
         id: roomId,
         roomName: name,
-        gameType: "cardpicker",
-        leader: leaderSocketId,
+        gameType: "unknown",
+        leader: null,
         players: {},
         submissions: [],
         completed: [],
@@ -42,12 +42,12 @@ function ensureRoomByName(roomName: string): RoomState {
         }
     }
     // Create new room if none found, then look it up again
-    createRoom(roomName, null);
+    createRoom(roomName);
     return ensureRoomByName(roomName)
 }
 
 function ensureRoom(id: string): RoomState {
-    if (!rooms.has(id)) createRoom(id, null);
+    if (!rooms.has(id)) createRoom(id);
     return rooms.get(id)!;
 }
 
@@ -55,12 +55,34 @@ io.on("connection", (socket: Socket) => {
     console.log("conn", socket.id);
 
     socket.on("join_room", (payload: JoinRoomPayload, cb?: SocketCallback) => {
-        const { roomName, playerName } = payload;
-        const room = ensureRoomByName(roomName);
+        const room = ensureRoomByName(payload.roomName);
         socket.join(room.id);
 
+        // Check game leader
         if (!room.leader) room.leader = socket.id;
-        room.players[socket.id] = { name: playerName, isLeader: room.leader == socket.id };
+        room.players[socket.id] = { name: payload.playerName, isLeader: room.leader == socket.id };
+        // Setup game state if not yet done
+        if(room.gameType === "unknown") {
+            if(!["default","cardpicker","unknown"].includes(payload.gameType)) {
+                // invalid
+                cb?.({ok: false, error: "invalid gameType"});
+            } else {
+                room.gameType = payload.gameType;
+                if (room.gameType === "default") {
+                    // Create 90 bingo balls for game type
+                    for (let i = 1; i <= 90; i++) {
+                        const bingoBall: Submission = {
+                            id: uuidv6(),
+                            socketId: socket.id,
+                            content: `${i}`,
+                            submitter: "system",
+                            type: "bingoball"
+                        }
+                        room.submissions.push(bingoBall)
+                    }
+                }
+            }
+        }
 
         const roomData = roomStateToStatus(room)
         io.to(room.id).emit("room_update", roomData);
@@ -79,7 +101,7 @@ io.on("connection", (socket: Socket) => {
             socketId: socket.id,
             content: payload.content,
             submitter: room.players[socket.id]?.name ?? "Anon",
-            type: "unknown"
+            type: "text-card"
         };
         room.submissions.push(entry);
 

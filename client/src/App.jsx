@@ -4,10 +4,16 @@ import BingoMachine from "./components/BingoMachine";
 import PlayersList from "./components/PlayersList";
 import SubmissionsList from "./components/SubmissionsList";
 import Modal from "./components/Modal";
+import JoinGameScreen from "./components/JoinGameScreen";
+import BallTable from "./components/BallTable";
 
-// connect to same origin
-const socket = io(`${window.location.protocol}//${window.location.hostname}${window.location.port ? `:${window.location.port}` : ''}`);
-
+let socket;
+if(window.location.hostname === "localhost") {
+    // For local development
+    socket = io("http://localhost:3000");
+} else {
+    socket = io(`${window.location.protocol}//${window.location.hostname}${window.location.port ? `:${window.location.port}` : ''}`);
+}
 
 function randomPlayerName() {
     return `Player${Math.floor(Math.random() * 900 + 100)}`
@@ -39,9 +45,12 @@ export default function App() {
         if (parts[1] === "room" && parts[2]) {
             setRoomName(parts[2]);   // Prefill room name
         }
+        const saved = localStorage.getItem("playerName");
+        if (saved) {
+            setName(saved); // Prefill player name if known
+        }
 
         socket.on("connect", () => {
-            // noop for now
             console.log("connected to websocket server");
         });
 
@@ -100,14 +109,17 @@ export default function App() {
             socket.off("connect");
             socket.off("room_update");
             socket.off("bingo_rotation");
+            socket.off("item_reveal");
+            socket.off("game_ended");
         };
     }, []);
 
     // join room and register name
     const joinRoom = () => {
         if (!roomName.trim() || !name.trim()) return;
-        const payload = { roomName, playerName: name };
+        const payload = { roomName, playerName: name, gameType };
         socket.emit("join_room", payload, (res) => {
+            // callback
             if (res && res.ok) {
                 setJoined(true);
                 setRoomId(res.room.id)
@@ -116,7 +128,7 @@ export default function App() {
                 isLeaderRef.current = socket.id === res.room.leader
                 setPlayers(res.room.players || []);
                 setSubmissions(res.room.balls || []);
-                setCompletedSubmissions(payload.revealedBalls || []);
+                setCompletedSubmissions(res.room.revealedBalls || []);
                 setState(res.room.state);
 
                 // Update browser URL
@@ -173,27 +185,13 @@ export default function App() {
         socket.emit("bingo_rotate", payload);
     };
 
+    const setPlayerName = (newName) => {
+        localStorage.setItem("playerName", newName);
+        setName(newName)
+    }
+
     if (!joined) {
-        // Join screen
-        return (
-            <div style={{ padding: 20, maxWidth: 720, margin: "0 auto" }}>
-                <h1> Bingo — Join Room </h1>
-                <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
-                    <label>
-                        Room ID
-                        <input value={roomName} onChange={(e) => setRoomName(e.target.value)} style={{ width: "100%", padding: 8, marginTop: 4 }} />
-                    </label>
-                    <label>
-                        Name
-                        <input value={name} onChange={(e) => setName(e.target.value)} style={{ width: "100%", padding: 8, marginTop: 4 }} />
-                    </label>
-                    <div style={{ display: "flex", gap: 8 }}>
-                        <button onClick={joinRoom} style={{ padding: "8px 12px" }}>Join Room</button>
-                    </div>
-                    <small>Note: first joiner becomes leader.</small>
-                </div>
-            </div>
-        );
+        return JoinGameScreen(roomName, name, gameType, setRoomName, setPlayerName, setGameType, joinRoom);
     }
 
     // Main game UI
@@ -219,13 +217,20 @@ export default function App() {
                     </button>
                 </div>
 
-                <PlayersList
-                    players={players}
-                />
-                <SubmissionsList
-                    submissions={submissions}
-                    completed={completedSubmissions}
-                />
+                {gameType === "cardpicker" && (<>
+                    <PlayersList
+                        players={players}
+                    />
+                    <SubmissionsList
+                        submissions={submissions}
+                        completed={completedSubmissions}
+                    />
+                </>)}
+                { gameType === "default" && (
+                    <BallTable
+                        completed={completedSubmissions}
+                    />
+                )}
 
                 { state === "waiting" ?
                 (<section>
