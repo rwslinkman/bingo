@@ -1,4 +1,4 @@
-FROM node:23-slim AS builder
+FROM node:25-slim AS builder
 WORKDIR /app
 
 WORKDIR /app/server
@@ -12,7 +12,7 @@ RUN npm ci
 RUN npm run build
 
 # Final image
-FROM node:23-slim
+FROM node:25-slim
 WORKDIR /app
 
 COPY --from=builder /app/server/dist ./server/dist
